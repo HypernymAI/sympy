@@ -819,11 +819,56 @@ class PrettyPrinter(Printer):
         return self._print(B.blocks)
 
     def _print_MatAdd(self, expr):
-        return self._print_seq(expr.args, None, None, ' + ')
+        from sympy.core.function import _coeff_isneg
+        s = None
+        for each in expr.args:
+            if each.is_MatMul and _coeff_isneg(each) and s is not None:
+                from sympy.matrices.expressions.matmul import MatMul
+                # Negate the coefficient and print the positive version
+                c, m_mat = each.as_coeff_mmul()
+                args = [a for a in each.args
+                        if not (a.is_number and not a.is_Matrix)]
+                if -c != 1:
+                    args = [-c] + args
+                pos_expr = MatMul(*args, check=False)
+                pform = self._print(pos_expr)
+                s = prettyForm(*stringPict.next(s, ' - '))
+                s = prettyForm(*stringPict.next(s, pform))
+            else:
+                pform = self._print(each)
+                if s is None:
+                    s = pform     # First element
+                else:
+                    s = prettyForm(*stringPict.next(s, ' + '))
+                    s = prettyForm(*stringPict.next(s, pform))
+        return s
 
     def _print_MatMul(self, expr):
-        args = list(expr.args)
         from sympy import Add, MatAdd, HadamardProduct
+        from sympy.matrices.expressions.matmul import MatMul
+
+        args = list(expr.args)
+        if isinstance(expr, MatMul):
+            c, m = expr.as_coeff_mmul()
+            if c.is_number and c < 0:
+                # Reconstruct with positive coefficient
+                args = [a for a in expr.args if not (a.is_number and not a.is_Matrix)]
+                if -c != 1:
+                    args = [-c] + args
+                expr = MatMul(*args, check=False)
+                args = list(expr.args)
+                for i, a in enumerate(args):
+                    if (isinstance(a, (Add, MatAdd, HadamardProduct))
+                            and len(args) > 1):
+                        args[i] = prettyForm(*self._print(a).parens())
+                    else:
+                        args[i] = self._print(a)
+                # Build the multiplication, then prepend the minus sign
+                pform = prettyForm.__mul__(*args)
+                pform = prettyForm(binding=prettyForm.NEG,
+                           *stringPict.next('-', pform))
+                return pform
+
         for i, a in enumerate(args):
             if (isinstance(a, (Add, MatAdd, HadamardProduct))
                     and len(expr.args) > 1):

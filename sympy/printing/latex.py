@@ -1478,16 +1478,35 @@ class LatexPrinter(Printer):
 
     def _print_MatAdd(self, expr):
         terms = list(expr.args)
-        tex = " + ".join(map(self._print, terms))
+        tex = ""
+        for i, term in enumerate(terms):
+            term_tex = self._print(term)
+            if i == 0:
+                tex += term_tex
+            elif term_tex.startswith('-'):
+                tex += " - " + term_tex[1:].lstrip()
+            else:
+                tex += " + " + term_tex
         return tex
 
     def _print_MatMul(self, expr):
         from sympy import Add, MatAdd, HadamardProduct
+        from sympy.matrices.expressions.matmul import MatMul
 
         def parens(x):
             if isinstance(x, (Add, MatAdd, HadamardProduct)):
                 return r"\left(%s\right)" % self._print(x)
             return self._print(x)
+
+        if isinstance(expr, MatMul):
+            c, m = expr.as_coeff_mmul()
+            if c.is_number and c < 0:
+                # Reconstruct with positive coefficient
+                args = [a for a in expr.args if not (a.is_number and not a.is_Matrix)]
+                if -c != 1:
+                    args = [-c] + args
+                expr = MatMul(*args, check=False)
+                return '-' + ' '.join(map(parens, expr.args))
         return ' '.join(map(parens, expr.args))
 
     def _print_Mod(self, expr, exp=None):
