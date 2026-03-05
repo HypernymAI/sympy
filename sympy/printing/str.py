@@ -304,7 +304,13 @@ class StrPrinter(Printer):
             return sign + '*'.join(a_str) + "/(%s)" % '*'.join(b_str)
 
     def _print_MatMul(self, expr):
-        return '*'.join([self.parenthesize(arg, precedence(expr))
+        c, m = expr.as_coeff_mmul()
+        sign = ''
+        if c == -1:
+            expr = m
+            sign = '-'
+
+        return sign + '*'.join([self.parenthesize(arg, precedence(expr))
             for arg in expr.args])
 
     def _print_HadamardProduct(self, expr):
@@ -312,8 +318,20 @@ class StrPrinter(Printer):
             for arg in expr.args])
 
     def _print_MatAdd(self, expr):
-        return ' + '.join([self.parenthesize(arg, precedence(expr))
-            for arg in expr.args])
+        terms = []
+        for i, arg in enumerate(expr.args):
+            s = self._print(arg)
+            if s.startswith('-'):
+                if i == 0:
+                    terms.append(s)
+                else:
+                    terms.append(' - ' + s[1:])
+            else:
+                if i == 0:
+                    terms.append(s)
+                else:
+                    terms.append(' + ' + s)
+        return ''.join(terms)
 
     def _print_NaN(self, expr):
         return 'nan'

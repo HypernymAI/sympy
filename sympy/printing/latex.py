@@ -1478,7 +1478,18 @@ class LatexPrinter(Printer):
 
     def _print_MatAdd(self, expr):
         terms = list(expr.args)
-        tex = " + ".join(map(self._print, terms))
+        tex = ""
+        for i, term in enumerate(terms):
+            if i == 0:
+                pass
+            else:
+                term_str = self._print(term)
+                if term_str.startswith('-'):
+                    tex += " - " + term_str[1:]
+                    continue
+                else:
+                    tex += " + "
+            tex += self._print(term)
         return tex
 
     def _print_MatMul(self, expr):
@@ -1488,7 +1499,14 @@ class LatexPrinter(Printer):
             if isinstance(x, (Add, MatAdd, HadamardProduct)):
                 return r"\left(%s\right)" % self._print(x)
             return self._print(x)
-        return ' '.join(map(parens, expr.args))
+
+        c, m = expr.as_coeff_mmul()
+        sign = ''
+        if c == -1:
+            expr = m
+            sign = '- '
+
+        return sign + ' '.join(map(parens, expr.args))
 
     def _print_Mod(self, expr, exp=None):
         if exp is not None:
